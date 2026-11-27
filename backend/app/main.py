@@ -1,0 +1,56 @@
+
+from fastapi import FastAPI, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.api.deps import get_db
+from app.api.endpoints.auth import router as auth_router
+from app.api.endpoints.services import router as services_router
+from app.api.endpoints.barber import router as barbers_router
+
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    description="BarberBook - Barber Appointment Booking System",
+    version="1.0.0",
+    debug=settings.DEBUG,
+)
+
+app.include_router(
+    auth_router,
+    prefix=settings.API_V1_PREFIX,
+)
+
+app.include_router(
+    services_router,
+    prefix=settings.API_V1_PREFIX,
+)
+
+app.include_router(
+    barbers_router,
+    prefix=settings.API_V1_PREFIX,
+)
+
+@app.get("/")
+def root():
+    return {
+        "message": "Welcome to BarberBook API go to /docs for API documentation.",
+        "status": "running",
+    }
+
+
+@app.get("/health")
+def health_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+
+        return {
+            "status": "healthy",
+            "database": "connected",
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed",
+        ) from e

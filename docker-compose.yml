@@ -1,0 +1,27 @@
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: barberbook-db
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: barberbook
+      POSTGRES_USER: barberuser
+      POSTGRES_PASSWORD: barberpass123
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - barberbook_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U barberuser -d barberbook"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  barberbook_postgres_data:
