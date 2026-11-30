@@ -9,6 +9,7 @@ from app.api.endpoints.auth import router as auth_router
 from app.api.endpoints.services import router as services_router
 from app.api.endpoints.barber import router as barbers_router
 from app.api.endpoints.working_hours import router as working_hour_router
+from app.api.endpoints.days_off import router as day_off_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -34,6 +35,11 @@ app.include_router(
 
 app.include_router(
     working_hour_router,
+    prefix=settings.API_V1_PREFIX,
+)
+
+app.include_router(
+    day_off_router,
     prefix=settings.API_V1_PREFIX,
 )
 
