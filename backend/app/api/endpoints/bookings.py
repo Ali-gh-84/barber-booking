@@ -1,5 +1,6 @@
 
 from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -144,6 +145,63 @@ def create_booking(
         db.commit()
         db.refresh(booking)
 
+    except Exception:
+        db.rollback()
+        raise
+
+    return booking
+
+
+
+@router.post(
+    "/{booking_id}/cancel",
+    response_model=BookingResponse,
+    status_code=status.HTTP_200_OK,
+)
+def cancel_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.CUSTOMER)),
+):
+    booking = db.get(Booking, booking_id)
+
+    if booking is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booking not found.",
+        )
+
+    if booking.customer_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not allowed to cancel this booking.",
+        )
+
+    if booking.status != BookingStatus.CONFIRMED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only confirmed bookings can be cancelled.",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    if booking.start_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Booking has already started or passed.",
+        )
+
+    if booking.start_at - now < timedelta(hours=6):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cancellation is only allowed at least 6 hours before booking.",
+        )
+
+    booking.status = BookingStatus.CANCELLED
+
+    try:
+        db.commit()
+        db.refresh(booking)
     except Exception:
         db.rollback()
         raise
