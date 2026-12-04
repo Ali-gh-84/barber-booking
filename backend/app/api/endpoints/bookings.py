@@ -2,9 +2,10 @@
 from datetime import timedelta
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import get_db, require_roles
 from app.models.barber import Barber
@@ -13,8 +14,7 @@ from app.models.booking import Booking, BookingStatus
 from app.models.user import User, UserRole
 from app.models.working_hour import WorkingHour
 from app.models.day_off import DayOff
-from app.schemas.booking import BookingCreate, BookingResponse
-
+from app.schemas.booking import BookingCreate, BookingResponse, BookingStatusUpdate
 
 router = APIRouter(
     prefix="/bookings",
@@ -29,7 +29,11 @@ def create_booking(
     current_user: User = Depends(require_roles(UserRole.CUSTOMER)),
 ):
     # 1. Check barber
-    barber = db.get(Barber, booking_data.barber_id)
+    barber = db.scalar(
+        select(Barber)
+        .where(Barber.id == booking_data.barber_id)
+        .with_for_update() # for manage race condition
+    )
 
     if (
         barber is None
@@ -145,19 +149,28 @@ def create_booking(
         db.commit()
         db.refresh(booking)
 
+    except IntegrityError as exc:
+        db.rollback()
+
+        constraint_name = getattr(
+            getattr(exc.orig, "diag", None),
+            "constraint_name",
+            None,
+        )
+
+        if constraint_name == "booking_no_overlapping_active_time":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Barber already has a booking in this time range.",
+            )
+
+        raise
+
     except Exception:
         db.rollback()
         raise
 
-    return booking
-
-
-
-@router.post(
-    "/{booking_id}/cancel",
-    response_model=BookingResponse,
-    status_code=status.HTTP_200_OK,
-)
+@router.post("/{booking_id}/cancel",response_model=BookingResponse,status_code=status.HTTP_200_OK,)
 def cancel_booking(
     booking_id: int,
     db: Session = Depends(get_db),
@@ -198,6 +211,110 @@ def cancel_booking(
         )
 
     booking.status = BookingStatus.CANCELLED
+
+    try:
+        db.commit()
+        db.refresh(booking)
+    except Exception:
+        db.rollback()
+        raise
+
+    return booking
+
+@router.get("/my", response_model=list[BookingResponse])
+def bookings_user(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.CUSTOMER)),
+    skip: int = Query(0, ge=0), 
+    limit: int = Query(10, ge=1, le=100),
+):
+    bookings_list = db.scalars(
+        select(Booking)
+        .where(Booking.customer_id == current_user.id)
+        .order_by(Booking.start_at.desc())
+        .offset(skip)
+        .limit(limit)
+    ).all()
+
+    return bookings_list
+
+@router.get("/barber/my", response_model=list[BookingResponse])
+def bookings_barber(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.BARBER)),
+    skip: int = Query(0, ge=0), 
+    limit: int = Query(10, ge=1, le=100),
+):
+    barber = db.scalar(
+        select(Barber).where(Barber.user_id == current_user.id)
+    )
+
+    if barber is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Barber profile not found."
+        )
+
+    barber_bookings = db.scalars(
+        select(Booking)
+        .where(Booking.barber_id == barber.id)
+        .order_by(Booking.start_at.desc())
+        .offset(skip)
+        .limit(limit)
+    ).all()
+
+    return barber_bookings
+
+@router.get("/admin/all", response_model=list[BookingResponse])
+def bookings_admin(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    skip: int = Query(0, ge=0), 
+    limit: int = Query(10, ge=1, le=100),
+):
+    bookings = db.scalars(
+        select(Booking)
+        .order_by(Booking.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+    ).all()
+
+    return bookings
+
+@router.patch("/{booking_id}/status", response_model=BookingResponse)
+def update_booking_status(
+    booking_id: int,
+    booking_data: BookingStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+):
+    booking = db.get(Booking, booking_id)
+
+    if booking is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booking not found.",
+        )
+
+    # Only confirmed bookings can change their status.
+    if booking.status != BookingStatus.CONFIRMED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only confirmed bookings can change their status.",
+        )
+
+    # Validate the new status.
+    if booking_data.status not in [
+        BookingStatus.COMPLETED,
+        BookingStatus.CANCELLED,
+    ]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid booking status transition.",
+        )
+
+    # Apply the status change.
+    booking.status = booking_data.status
 
     try:
         db.commit()

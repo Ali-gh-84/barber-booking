@@ -41,7 +41,11 @@ def create_day_off(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.ADMIN)),
 ):
-    barber = db.get(Barber, barber_id)
+    barber = db.scalar(
+        select(Barber)
+        .where(Barber.id == barber_id)
+        .with_for_update()
+    )
 
     if barber is None:
         raise HTTPException(
@@ -95,7 +99,11 @@ def update_day_off(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.ADMIN)),
 ):
-    barber = db.get(Barber, barber_id)
+    barber = db.scalar(
+        select(Barber)
+        .where(Barber.id == barber_id)
+        .with_for_update()
+    )
 
     if barber is None:
         raise HTTPException(
