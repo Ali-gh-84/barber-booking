@@ -1,3 +1,4 @@
+
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,12 +7,22 @@ import { ArrowLeft } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 import AuthInput from "../components/AuthInput";
 
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import axios from "axios";
+
 const loginSchema = z.object({
-  email: z.string().email("ایمیل معتبر وارد کنید"),
+  phone: z.string().min(10, "شماره موبایل معتبر وارد کنید"),
   password: z.string().min(1, "رمز عبور را وارد کنید"),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
+
+type LoginPayload = {
+  phone: string;
+  password: string;
+};
 
 export default function LoginPage() {
   const {
@@ -22,52 +33,64 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [serverError, setServerError] = useState("");
+
   const onSubmit = async (data: LoginFormValues) => {
-    // اتصال به API در مرحله بعد انجام می‌شود.
-    console.log("Login form:", data);
+    setServerError("");
+
+    try {
+      await login({
+        phone: data.phone,
+        password: data.password,
+      });
+
+      navigate("/", { replace: true });
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        setServerError(
+          error.response?.data?.detail || "شماره موبایل یا رمز عبور اشتباه است."
+        );
+      } else {
+        setServerError("خطایی رخ داد. دوباره تلاش کنید.");
+      }
+    }
   };
 
   return (
     <AuthLayout
       title="خوش برگشتی!"
-      subtitle="برای ورود به حساب کاربری خود اطلاعاتت رو وارد کن."
+      subtitle="برای ورود به حساب کاربری شماره موبایل و رمز عبورت رو وارد کن."
       footerText="هنوز حساب کاربری نداری؟"
       footerLinkText="ثبت‌نام کن"
       footerLink="/register"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <AuthInput
-          label="آدرس ایمیل"
-          type="email"
-          placeholder="example@email.com"
-          autoComplete="email"
-          {...register("email")}
-          error={errors.email?.message}
+          label="شماره موبایل"
+          type="tel"
+          placeholder="09123456789"
+          autoComplete="tel"
+          inputMode="tel"
+          {...register("phone")}
+          error={errors.phone?.message}
         />
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-gray-300">
-              رمز عبور
-            </label>
+        <AuthInput
+          label="رمز عبور"
+          type="password"
+          placeholder="رمز عبور خود را وارد کنید"
+          autoComplete="current-password"
+          {...register("password")}
+          error={errors.password?.message}
+        />
 
-            <button
-              type="button"
-              className="text-xs text-[#d6b36a] transition hover:text-[#f0d18e]"
-            >
-              فراموشی رمز عبور؟
-            </button>
+        {serverError && (
+          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+            {serverError}
           </div>
-
-          <AuthInput
-            label=""
-            type="password"
-            placeholder="رمز عبور خود را وارد کنید"
-            autoComplete="current-password"
-            {...register("password")}
-            error={errors.password?.message}
-          />
-        </div>
+          )}
 
         <button
           type="submit"

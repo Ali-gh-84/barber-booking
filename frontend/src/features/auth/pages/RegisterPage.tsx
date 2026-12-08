@@ -1,3 +1,4 @@
+
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,10 +7,15 @@ import { ArrowLeft } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 import AuthInput from "../components/AuthInput";
 
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import axios from "axios";
+
 const registerSchema = z
   .object({
-    fullName: z.string().min(3, "نام و نام خانوادگی حداقل ۳ کاراکتر باشد"),
-    email: z.string().email("ایمیل معتبر وارد کنید"),
+    full_name: z.string().min(3, "نام و نام خانوادگی حداقل ۳ کاراکتر باشد"),
+    phone: z.string().min(10, "شماره موبایل معتبر وارد کنید"),
     password: z.string().min(8, "رمز عبور باید حداقل ۸ کاراکتر باشد"),
     confirmPassword: z.string().min(1, "تکرار رمز عبور را وارد کنید"),
   })
@@ -20,6 +26,12 @@ const registerSchema = z
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
+type RegisterPayload = {
+  full_name: string;
+  phone: string;
+  password: string;
+};
+
 export default function RegisterPage() {
   const {
     register,
@@ -29,10 +41,31 @@ export default function RegisterPage() {
     resolver: zodResolver(registerSchema),
   });
 
-  const onSubmit = async (data: RegisterFormValues) => {
-    // اتصال به API در مرحله بعد انجام می‌شود.
-    console.log("Register form:", data);
-  };
+  const { register: registerUser } = useAuth();
+const navigate = useNavigate();
+const [serverError, setServerError] = useState("");
+
+const onSubmit = async (data: RegisterFormValues) => {
+  setServerError("");
+
+  try {
+    await registerUser({
+      full_name: data.full_name,
+      phone: data.phone,
+      password: data.password,
+    });
+
+    navigate("/login", { replace: true });
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      setServerError(
+        error.response?.data?.detail || "ثبت‌نام انجام نشد. دوباره تلاش کنید."
+      );
+    } else {
+      setServerError("خطایی رخ داد. دوباره تلاش کنید.");
+    }
+  }
+};
 
   return (
     <AuthLayout
@@ -47,17 +80,18 @@ export default function RegisterPage() {
           label="نام و نام خانوادگی"
           placeholder="مثلاً علی محمدی"
           autoComplete="name"
-          {...register("fullName")}
-          error={errors.fullName?.message}
+          {...register("full_name")}
+          error={errors.full_name?.message}
         />
 
         <AuthInput
-          label="آدرس ایمیل"
-          type="email"
-          placeholder="example@email.com"
-          autoComplete="email"
-          {...register("email")}
-          error={errors.email?.message}
+          label="شماره موبایل"
+          type="tel"
+          placeholder="09123456789"
+          autoComplete="tel"
+          inputMode="tel"
+          {...register("phone")}
+          error={errors.phone?.message}
         />
 
         <AuthInput
@@ -77,6 +111,12 @@ export default function RegisterPage() {
           {...register("confirmPassword")}
           error={errors.confirmPassword?.message}
         />
+
+        {serverError && (
+          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+            {serverError}
+          </div>
+          )}
 
         <button
           type="submit"

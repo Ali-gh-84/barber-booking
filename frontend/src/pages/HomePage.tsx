@@ -17,6 +17,7 @@ import aboutImage from "../assets/picture/pexels-photo-8619014.avif";
 import barber1Image from "../assets/picture/photo_2026-08-09_22-19-07.jpg";
 import barber2Image from "../assets/picture/photo_2026-11-15_08-56-57.jpg";
 import barber3Image from "../assets/picture/Cigarette Smoke Over City Lights.png";
+import { useEffect, useState } from "react";
 
 const IMAGES = {
   hero: heroImage,
@@ -100,6 +101,16 @@ function SectionHeading({
 }
 
 function HomePage() {
+
+  const [userExist, setUserExist] = useState("");
+
+  useEffect(() => {
+    const token = localStorage.getItem("access_token");
+    if (token) {
+      setUserExist(token);
+    }
+  }, []);
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#10100f] text-white">
       {/* Navbar */}
@@ -137,10 +148,10 @@ function HomePage() {
           </nav>
 
           <a
-            href="#services"
+            href={userExist ? "#services" : "/register"}
             className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-3 text-sm font-bold text-black transition hover:bg-amber-400"
           >
-            رزرو نوبت
+            {userExist ? "سرویس ها" : "ثبت نام"}
             <ArrowUpLeft size={17} />
           </a>
         </div>

@@ -1,15 +1,20 @@
 
-import type { PropsWithChildren } from "react";
+import type { ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import { queryClient } from "../../lib/query-client";
+import { AuthProvider } from "../../features/auth/context/AuthContext";
 
-function AppProviders({ children }: PropsWithChildren) {
+interface AppProvidersProps {
+  children: ReactNode;
+}
+
+export default function AppProviders({ children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <AuthProvider>
+        {children}
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
-
-export default AppProviders;
