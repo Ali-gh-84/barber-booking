@@ -8,7 +8,7 @@ import AuthLayout from "../components/AuthLayout";
 import AuthInput from "../components/AuthInput";
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import axios from "axios";
 
@@ -37,6 +37,9 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState("");
 
+  const location = useLocation();
+  const from = location.state?.from?.pathname || "/";
+
   const onSubmit = async (data: LoginFormValues) => {
     setServerError("");
 
@@ -46,7 +49,7 @@ export default function LoginPage() {
         password: data.password,
       });
 
-      navigate("/", { replace: true });
+      navigate(from , { replace: true });
     } catch (error) {
       if (axios.isAxiosError(error)) {
         setServerError(
