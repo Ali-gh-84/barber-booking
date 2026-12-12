@@ -10,6 +10,8 @@ import RegisterPage from "../features/auth/pages/RegisterPage";
 import ProtectedRoute from "../features/auth/components/ProtectedRoute";
 import GuestRoute from "../features/auth/components/GuestRoute";
 
+import BookingPage from "../features/bookings/pages/BookingPage";
+
 export const router = createBrowserRouter([
   {
     path: "/",
@@ -35,7 +37,10 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute allowedRoles={["customer"]} />,
     children: [
-      // بعداً پنل مشتری را اضافه می‌کنیم.
+      {
+        path: "/booking",
+        element: <BookingPage />,
+      },
     ],
   },
 

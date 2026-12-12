@@ -148,7 +148,7 @@ function HomePage() {
           </nav>
 
           <a
-            href={userExist ? "#services" : "/register"}
+            href={userExist ? "/booking" : "/register"}
             className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-3 text-sm font-bold text-black transition hover:bg-amber-400"
           >
             {userExist ? "سرویس ها" : "ثبت نام"}
